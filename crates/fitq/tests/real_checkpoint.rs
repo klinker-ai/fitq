@@ -18,13 +18,19 @@ fn load_npy_f32(path: &PathBuf) -> (Vec<usize>, Vec<f32>) {
     assert_eq!(&bytes[..6], b"\x93NUMPY", "npy magic");
     let (major, header_len) = match bytes[6] {
         1 => (1, u16::from_le_bytes([bytes[8], bytes[9]]) as usize),
-        2 | 3 => (2, u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize),
+        2 | 3 => (
+            2,
+            u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize,
+        ),
         v => panic!("unsupported npy version {v}"),
     };
     let header_start = if major == 1 { 10 } else { 12 };
     let header = std::str::from_utf8(&bytes[header_start..header_start + header_len]).unwrap();
     assert!(header.contains("'descr': '<f4'"), "npy dtype: {header}");
-    assert!(header.contains("'fortran_order': False"), "npy order: {header}");
+    assert!(
+        header.contains("'fortran_order': False"),
+        "npy order: {header}"
+    );
     let shape_part = header.split("'shape':").nth(1).unwrap();
     let shape_str = shape_part.split(')').next().unwrap();
     let inner = shape_str.trim().trim_start_matches('(');
@@ -51,7 +57,10 @@ fn compare(ours: &[f32], reference: &[f32], rows: usize, cols: usize) -> (usize,
         let (a, b) = if rows <= 1 {
             (ours, reference)
         } else {
-            (&ours[r * cols..(r + 1) * cols], &reference[r * cols..(r + 1) * cols])
+            (
+                &ours[r * cols..(r + 1) * cols],
+                &reference[r * cols..(r + 1) * cols],
+            )
         };
         let mut d = 0f32;
         let mut m = 0f32;
@@ -77,14 +86,26 @@ fn compare(ours: &[f32], reference: &[f32], rows: usize, cols: usize) -> (usize,
 
 #[test]
 fn real_checkpoint_parity() {
-    let checkpoint = std::env::var_os("FITQ_CHECKPOINT").map(PathBuf::from)
+    let checkpoint = std::env::var_os("FITQ_CHECKPOINT")
+        .map(PathBuf::from)
         .expect("set FITQ_CHECKPOINT");
-    let decoded = std::env::var_os("FITQ_DECODED").map(PathBuf::from)
+    let decoded = std::env::var_os("FITQ_DECODED")
+        .map(PathBuf::from)
         .expect("set FITQ_DECODED");
 
-    let cp = Checkpoint::open(&checkpoint, OpenOptions { verify_hashes: false, ..Default::default() })
-        .expect("open checkpoint");
-    println!("checkpoint tensors: {} (weights_sha256 {})", cp.tensor_count(), cp.weights_sha256);
+    let cp = Checkpoint::open(
+        &checkpoint,
+        OpenOptions {
+            verify_hashes: false,
+            ..Default::default()
+        },
+    )
+    .expect("open checkpoint");
+    println!(
+        "checkpoint tensors: {} (weights_sha256 {})",
+        cp.tensor_count(),
+        cp.weights_sha256
+    );
 
     let mut files: Vec<PathBuf> = std::fs::read_dir(&decoded)
         .unwrap()
@@ -104,12 +125,19 @@ fn real_checkpoint_parity() {
         let name = path.file_stem().unwrap().to_string_lossy().to_string();
         let (shape, reference) = load_npy_f32(path);
         if reference.len() > 100_000_000 {
-            println!("skip {name}: {} elements (above sample cap)", reference.len());
+            println!(
+                "skip {name}: {} elements (above sample cap)",
+                reference.len()
+            );
             continue;
         }
         let dec = cp.decode(&name).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(dec.shape, shape, "{name}: shape");
-        let rows = if dec.shape.len() == 2 { dec.shape[0] } else { 1 };
+        let rows = if dec.shape.len() == 2 {
+            dec.shape[0]
+        } else {
+            1
+        };
         let cols = dec.shape.last().copied().unwrap_or(1);
         let (exact, margin, ok) = compare(&dec.original_f32, &reference, rows, cols);
         total_exact += exact;

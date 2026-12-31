@@ -8,9 +8,7 @@ pub fn q_to_weight(q: &[u8], ct: &crate::codes::Code, unit: f32, srow: &[f32]) -
     let cols = q.len() / srow.len();
     q.iter()
         .enumerate()
-        .map(|(i, &qv)| {
-            ((qv as f32 - ct.centre) * unit) * srow[i / cols]
-        })
+        .map(|(i, &qv)| ((qv as f32 - ct.centre) * unit) * srow[i / cols])
         .collect()
 }
 
@@ -25,8 +23,7 @@ pub fn tiles_to_matrix(q: &[u8], rows: usize, k: usize) -> Vec<u8> {
         let tile_col = tile % kt;
         for r in 0..16 {
             for c in 0..16 {
-                out[(tile_row * 16 + r) * k + tile_col * 16 + c] =
-                    q[tile * 256 + r * 16 + c];
+                out[(tile_row * 16 + r) * k + tile_col * 16 + c] = q[tile * 256 + r * 16 + c];
             }
         }
     }
@@ -200,7 +197,9 @@ mod tests {
             for _ in 0..8 {
                 // Finite values in [-2, -1] u [1, 2) with random mantissas.
                 let original: Vec<f64> = (0..b)
-                    .map(|_| f64::from_bits((next() & 0x800f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000))
+                    .map(|_| {
+                        f64::from_bits((next() & 0x800f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000)
+                    })
                     .collect();
                 let mut reference = original.clone();
                 fwht_scalar_reference(&mut reference);

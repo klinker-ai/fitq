@@ -30,7 +30,8 @@ fn read_f32(path: &Path) -> Vec<f32> {
 #[test]
 fn rapidtt_grid_matches_reference_bit_exactly() {
     let dir = vectors_dir().join("bfp-inputs");
-    let cases: Value = serde_json::from_slice(&std::fs::read(dir.join("meta.json")).unwrap()).unwrap();
+    let cases: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("meta.json")).unwrap()).unwrap();
     for case in cases.as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let rows = case["rows"].as_u64().unwrap() as usize;
@@ -52,7 +53,11 @@ fn rapidtt_grid_matches_reference_bit_exactly() {
 
         let expected_unpacked = read_f32(&dir.join(case["unpacked"].as_str().unwrap()));
         let got_unpacked = bfp::unpack(&expected_packed, format, rows, cols);
-        assert_eq!(got_unpacked.len(), expected_unpacked.len(), "{name}: unpacked length");
+        assert_eq!(
+            got_unpacked.len(),
+            expected_unpacked.len(),
+            "{name}: unpacked length"
+        );
         for (i, (&a, &b)) in got_unpacked.iter().zip(&expected_unpacked).enumerate() {
             assert_eq!(
                 a.to_bits(),
@@ -68,7 +73,9 @@ fn hardware_grid_matches_reference_bit_exactly() {
     let dir = vectors_dir().join("bfp-hardware");
     let meta_path = dir.join("meta.json");
     if !meta_path.exists() {
-        panic!("hardware vectors missing: run the metalium generator (scripts/gen_bfp_hardware.rs)");
+        panic!(
+            "hardware vectors missing: run the metalium generator (scripts/gen_bfp_hardware.rs)"
+        );
     }
     let cases: Value = serde_json::from_slice(&std::fs::read(&meta_path).unwrap()).unwrap();
     for case in cases.as_array().unwrap() {
@@ -76,10 +83,18 @@ fn hardware_grid_matches_reference_bit_exactly() {
         let rows = case["rows"].as_u64().unwrap() as usize;
         let cols = case["cols"].as_u64().unwrap() as usize;
         let format = BfpFormat::parse(case["format"].as_str().unwrap()).unwrap();
-        let input = read_f32(&vectors_dir().join("bfp-inputs").join(case["input"].as_str().unwrap()));
+        let input = read_f32(
+            &vectors_dir()
+                .join("bfp-inputs")
+                .join(case["input"].as_str().unwrap()),
+        );
         let expected_packed = std::fs::read(dir.join(case["packed"].as_str().unwrap())).unwrap();
         let got_packed = bfp::pack(&input, rows, cols, format, Grid::Hardware);
-        assert_eq!(got_packed.len(), expected_packed.len(), "{name}: packed length");
+        assert_eq!(
+            got_packed.len(),
+            expected_packed.len(),
+            "{name}: packed length"
+        );
         assert_eq!(got_packed, expected_packed, "{name}: packed bytes differ");
     }
 }

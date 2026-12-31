@@ -20,19 +20,29 @@ pub struct Shard {
 impl Shard {
     pub fn open(path: &Path) -> Result<Shard, String> {
         let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mmap = unsafe { Mmap::map(&file) }.map_err(|e| format!("mmap {}: {e}", path.display()))?;
+        let mmap =
+            unsafe { Mmap::map(&file) }.map_err(|e| format!("mmap {}: {e}", path.display()))?;
         if mmap.len() < 8 {
-            return Err(format!("{}: file too small for a safetensors header", path.display()));
+            return Err(format!(
+                "{}: file too small for a safetensors header",
+                path.display()
+            ));
         }
         let header_len = u64::from_le_bytes(mmap[..8].try_into().unwrap()) as usize;
         let data = 8 + header_len;
         if data > mmap.len() {
-            return Err(format!("{}: header length exceeds file size", path.display()));
+            return Err(format!(
+                "{}: header length exceeds file size",
+                path.display()
+            ));
         }
         let header: serde_json::Value = serde_json::from_slice(&mmap[8..data])
             .map_err(|e| format!("{}: invalid safetensors header JSON: {e}", path.display()))?;
         let mut tensors = HashMap::new();
-        for (name, info) in header.as_object().ok_or("safetensors header is not an object")? {
+        for (name, info) in header
+            .as_object()
+            .ok_or("safetensors header is not an object")?
+        {
             if name == "__metadata__" {
                 continue;
             }
@@ -45,7 +55,11 @@ impl Shard {
                 .as_array()
                 .ok_or("tensor shape is not an array")?
                 .iter()
-                .map(|d| d.as_u64().ok_or("shape dim is not an integer").map(|d| d as usize))
+                .map(|d| {
+                    d.as_u64()
+                        .ok_or("shape dim is not an integer")
+                        .map(|d| d as usize)
+                })
                 .collect::<Result<Vec<_>, _>>()?
                 .into_iter()
                 .product();
@@ -64,7 +78,11 @@ impl Shard {
             }
             tensors.insert(name.clone(), (dtype, count, data + start));
         }
-        Ok(Shard { _mmap: mmap, data, tensors })
+        Ok(Shard {
+            _mmap: mmap,
+            data,
+            tensors,
+        })
     }
 
     /// Raw bytes of a safetensors tensor.

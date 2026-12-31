@@ -12,13 +12,8 @@ use crate::canon::canon;
 /// record; a numeric `unit` becomes the 8-character lowercase big-endian
 /// IEEE-754 binary32 hex string of its f32 rounding. Re-sharding a checkpoint
 /// therefore preserves the digest.
-pub fn logical_weights_sha256_v2(
-    tensor_sha256: &Value,
-    tensors: &Value,
-) -> Result<String, String> {
-    let tensors = tensors
-        .as_object()
-        .ok_or("tensors is not an object")?;
+pub fn logical_weights_sha256_v2(tensor_sha256: &Value, tensors: &Value) -> Result<String, String> {
+    let tensors = tensors.as_object().ok_or("tensors is not an object")?;
     let mut logical = Map::new();
     for (name, rec) in tensors {
         let rec = rec.as_object().ok_or("tensor record is not an object")?;
@@ -32,7 +27,10 @@ pub fn logical_weights_sha256_v2(
                 if !fv.is_finite() {
                     return Err(format!("non-finite unit: {fv}"));
                 }
-                ent.insert(k.clone(), Value::String(format!("{:08x}", (fv as f32).to_bits())));
+                ent.insert(
+                    k.clone(),
+                    Value::String(format!("{:08x}", (fv as f32).to_bits())),
+                );
             } else {
                 ent.insert(k.clone(), v.clone());
             }
@@ -53,13 +51,12 @@ pub fn manifest_signature(manifest_bytes: &[u8]) -> Result<String, String> {
         .map_err(|_| "manifest is not UTF-8")?
         .to_string();
     let marker = "\"signature\":\"";
-    let start = text
-        .find(marker)
-        .ok_or("manifest has no meta.signature")?
-        + marker.len();
+    let start = text.find(marker).ok_or("manifest has no meta.signature")? + marker.len();
     let hex = &text[start..];
     if hex.len() < 64
-        || !hex[..64].bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        || !hex[..64]
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
         || hex.as_bytes()[64] != b'"'
     {
         return Err("meta.signature is not 64 lowercase hex digits".to_string());

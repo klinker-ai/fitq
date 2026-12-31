@@ -13,19 +13,21 @@ across thread counts (`examples/bench_decode.rs`).
 
 | Threads | Wall | Throughput |
 |---|---|---|
-| 1 (scalar FWHT) | 5.381 s | 24.7 M elements/s |
-| 1 (NEON FWHT) | 4.250 s | 31.3 M elements/s (1.27x) |
-| 128 (scalar FWHT) | 0.404 s | 329.0 M elements/s (13.3x) |
-| 128 (NEON FWHT) | 0.448 s | 296.9 M elements/s (bandwidth-bound) |
+| 1 (scalar) | 5.381 s | 24.7 M elements/s |
+| 1 (+ NEON FWHT) | 4.250 s | 31.3 M elements/s (1.27x) |
+| 1 (+ NEON FWHT + ring decode) | 4.015 s | 33.1 M elements/s (1.34x) |
+| 128 (scalar) | 0.404 s | 329.0 M elements/s (13.3x) |
+| 128 (NEON FWHT + ring decode) | 0.378 s | 351.5 M elements/s |
 
-The NEON FWHT (f64x2 butterflies, `decode::fwht_stage_simd`) is bit-exact
-against the scalar network (`fwht_simd_matches_scalar_bit_exactly`). At 128
-threads the decode is memory-bandwidth-bound, so the single-thread gain does
-not carry over.
+The NEON FWHT (f64x2 butterflies, `decode::fwht_stage_simd`) and the NEON
+ring decode (`rings::decode_ring_neon`, four steps per vector) are bit-exact
+against their scalar references (`fwht_simd_matches_scalar_bit_exactly`,
+`neon_ring_matches_scalar_bit_exactly`). Ring window/fine extraction stays
+scalar; at 128 threads the decode is memory-bandwidth-bound.
 
 Context: the NumPy `reader2` decoded all 1436 tensors (111 GB FP32) of this
 checkpoint in 2867 s (~9.7 M elements/s average, single process). The Rust
 scalar kernel is ~2.5x that; 128 threads give ~34x the reader2 average.
 
-Ring-decode NEON kernels are not landed yet; the FWHT above is the only SIMD
-kernel so far.
+BFP pack NEON kernels are not landed yet (the hardware group is branchless
+and auto-vectorizes); ring window/fine extraction is still scalar.

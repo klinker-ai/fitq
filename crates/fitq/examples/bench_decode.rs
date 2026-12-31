@@ -14,16 +14,25 @@ use fitq::{Checkpoint, OpenOptions};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let folder = args.get(1).expect("usage: bench_decode <checkpoint> <tensor> [reps]");
-    let name = args.get(2).expect("usage: bench_decode <checkpoint> <tensor> [reps]");
+    let folder = args
+        .get(1)
+        .expect("usage: bench_decode <checkpoint> <tensor> [reps]");
+    let name = args
+        .get(2)
+        .expect("usage: bench_decode <checkpoint> <tensor> [reps]");
     let reps: usize = args.get(3).and_then(|r| r.parse().ok()).unwrap_or(3);
 
     let cp = Checkpoint::open(
         std::path::Path::new(folder),
-        OpenOptions { verify_hashes: false, ..Default::default() },
+        OpenOptions {
+            verify_hashes: false,
+            ..Default::default()
+        },
     )
     .expect("open checkpoint");
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
 
     let mut reference: Option<Vec<f32>> = None;
     for n in [1, threads] {

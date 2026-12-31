@@ -101,10 +101,7 @@ mod tests {
     #[test]
     fn string_escaping_is_ascii() {
         let v = json!("a\"b\\c\u{1}é\u{1F600}");
-        assert_eq!(
-            canon(&v).unwrap(),
-            r#""a\"b\\c\u0001\u00e9\ud83d\ude00""#
-        );
+        assert_eq!(canon(&v).unwrap(), r#""a\"b\\c\u0001\u00e9\ud83d\ude00""#);
     }
 
     #[test]

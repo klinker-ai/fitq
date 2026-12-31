@@ -139,7 +139,11 @@ fn pack_group_rapidtt(values: &[f32; 16], format: BfpFormat) -> (u8, [u8; 16]) {
     // `live`: any code nonzero after the sign bit is ORed in; the sign is
     // only set where the magnitude code is nonzero, so this is any m != 0.
     let live = best_m.iter().any(|&m| m != 0);
-    let scale = if live { (best_e + 127).clamp(0, 254) as u8 } else { 0 };
+    let scale = if live {
+        (best_e + 127).clamp(0, 254) as u8
+    } else {
+        0
+    };
     let mut codes = [0u8; 16];
     for i in 0..16 {
         let sign = (values[i] < 0.0 && best_m[i] > 0) as u8;
@@ -254,7 +258,8 @@ pub fn unpack(tiles: &[u8], format: BfpFormat, rows: usize, cols: usize) -> Vec<
                     continue;
                 }
                 let i = g * 16 + v;
-                let code = (tile[64 + i * bits as usize / 8] >> ((i % per) * bits as usize)) & code_mask;
+                let code =
+                    (tile[64 + i * bits as usize / 8] >> ((i % per) * bits as usize)) & code_mask;
                 let sign = if code & top != 0 { -1.0 } else { 1.0 };
                 let magnitude = (code & (top - 1)) as f32 / unit;
                 out[rr * cols + cc] = sign * ldexp_f32(magnitude, scale);

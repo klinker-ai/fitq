@@ -117,7 +117,9 @@ macro_rules! code {
 /// A `static` (not `const`) so lookups share one address.
 pub static CODES: [Code; 15] = [
     code!("fq0p5", V16Lin, 16, 32, 8, 0, 1, 0, 4, 3, 1.5, 0x3F40BFF2),
-    code!("fq0p75", V16Tern, 16, 32, 12, 0, 1, 0, 6, 2, 1.0, 0x3FA43882),
+    code!(
+        "fq0p75", V16Tern, 16, 32, 12, 0, 1, 0, 6, 2, 1.0, 0x3FA43882
+    ),
     code!("fq1", U4V8, 8, 32, 8, 0, 1, 0, 8, 15, 7.5, 0x3E56958A),
     code!("fq1p25", Q2, 8, 32, 10, 0, 1, 0, 10, 30, 15.0, 0x3E18AD25),
     code!("fq1p5", Q2, 8, 32, 12, 0, 1, 0, 12, 30, 15.0, 0x3E19EED5),
@@ -158,12 +160,7 @@ mod tests {
     fn words_match_tile_bit_count() {
         // W * 32 == n_steps * kS for every code (spec §2 table, §3).
         for c in &CODES {
-            assert_eq!(
-                c.words as u32 * 32,
-                c.n_steps() * c.ks(),
-                "{}",
-                c.name
-            );
+            assert_eq!(c.words as u32 * 32, c.n_steps() * c.ks(), "{}", c.name);
         }
     }
 

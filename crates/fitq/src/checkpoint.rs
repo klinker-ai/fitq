@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 
 use crate::codes;
 use crate::decode;
-use crate::dtype::{exact_to_f32, DType};
+use crate::dtype::{DType, exact_to_f32};
 use crate::manifest;
 use crate::rings;
 use crate::safetensors_io::Shard;
@@ -26,7 +26,11 @@ pub struct OpenOptions {
 
 impl Default for OpenOptions {
     fn default() -> Self {
-        OpenOptions { verify_hashes: true, allow_partial: false, allow_trim: false }
+        OpenOptions {
+            verify_hashes: true,
+            allow_partial: false,
+            allow_trim: false,
+        }
     }
 }
 
@@ -93,7 +97,9 @@ impl Checkpoint {
         }
         if let Some(a8) = meta.get("a8_block_size") {
             if !a8.is_null() {
-                let v = a8.as_u64().ok_or("meta.a8_block_size is not an integer or null")?;
+                let v = a8
+                    .as_u64()
+                    .ok_or("meta.a8_block_size is not an integer or null")?;
                 if v < 16 || !v.is_power_of_two() {
                     return Err("meta.a8_block_size must be null or a power of 2 >= 16".to_string());
                 }
@@ -123,10 +129,14 @@ impl Checkpoint {
             .ok_or("meta.shards is not an array")?;
         let mut shards = Vec::with_capacity(shard_descs.len());
         for (i, desc) in shard_descs.iter().enumerate() {
-            let file = desc["file"].as_str().ok_or("meta.shards entry has no file")?;
+            let file = desc["file"]
+                .as_str()
+                .ok_or("meta.shards entry has no file")?;
             let path = folder.join(file);
             if opts.verify_hashes {
-                let bytes = desc["bytes"].as_u64().ok_or("shard bytes is not an integer")?;
+                let bytes = desc["bytes"]
+                    .as_u64()
+                    .ok_or("shard bytes is not an integer")?;
                 let actual = std::fs::metadata(&path)
                     .map_err(|e| format!("{}: {e}", path.display()))?
                     .len();
@@ -170,7 +180,11 @@ impl Checkpoint {
                 .as_array()
                 .ok_or("tensor record has no shape")?
                 .iter()
-                .map(|d| d.as_u64().map(|d| d as usize).ok_or("shape dim is not an integer"))
+                .map(|d| {
+                    d.as_u64()
+                        .map(|d| d as usize)
+                        .ok_or("shape dim is not an integer")
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             for key in ["layer", "parts", "role", "shard"] {
                 if rec.get(key).is_none() {
@@ -181,7 +195,9 @@ impl Checkpoint {
             match kind {
                 "packed" | "plain8" => {
                     if shape.len() != 2 || shape[0] % 16 != 0 || shape[1] % 16 != 0 {
-                        return Err(format!("tensor {name}: {kind} shape must be [N, K] multiples of 16"));
+                        return Err(format!(
+                            "tensor {name}: {kind} shape must be [N, K] multiples of 16"
+                        ));
                     }
                     let rot_in = rec["rot_in"].as_u64().ok_or("rot_in missing")?;
                     let rot_out = rec["rot_out"].as_u64().ok_or("rot_out missing")?;
@@ -189,13 +205,19 @@ impl Checkpoint {
                         return Err(format!("tensor {name}: rot_in/rot_out must be powers of 2"));
                     }
                     if (rot_in > 1) != rec["sign_in"].is_string() {
-                        return Err(format!("tensor {name}: sign_in must be non-null iff rot_in > 1"));
+                        return Err(format!(
+                            "tensor {name}: sign_in must be non-null iff rot_in > 1"
+                        ));
                     }
-                    if !parts.contains_key("s_row") || !parts.contains_key(if kind == "packed" { "streams" } else { "u8" }) {
+                    if !parts.contains_key("s_row")
+                        || !parts.contains_key(if kind == "packed" { "streams" } else { "u8" })
+                    {
                         return Err(format!("tensor {name}: missing s_row or data part"));
                     }
                     if (rot_out > 1) != parts.contains_key("out_signs") {
-                        return Err(format!("tensor {name}: out_signs part must exist iff rot_out > 1"));
+                        return Err(format!(
+                            "tensor {name}: out_signs part must exist iff rot_out > 1"
+                        ));
                     }
                     if kind == "packed" {
                         let code = rec["code"].as_str().ok_or("packed record has no code")?;
@@ -209,28 +231,37 @@ impl Checkpoint {
                             return Err(format!("tensor {name}: packed record has no unit"));
                         }
                         if shape[1] as u64 % rot_in != 0 || shape[0] as u64 % rot_out != 0 {
-                            return Err(format!("tensor {name}: rotation does not divide the shape"));
+                            return Err(format!(
+                                "tensor {name}: rotation does not divide the shape"
+                            ));
                         }
                     }
                 }
                 "int8row" => {
-                    if shape.len() != 2 || !parts.contains_key("scale") || !parts.contains_key("u8") {
+                    if shape.len() != 2 || !parts.contains_key("scale") || !parts.contains_key("u8")
+                    {
                         return Err(format!("tensor {name}: bad int8row record"));
                     }
                 }
                 "packedrow" => {
                     if shape.len() != 2 || shape[1] % 32 != 0 {
-                        return Err(format!("tensor {name}: packedrow d must be a multiple of 32"));
+                        return Err(format!(
+                            "tensor {name}: packedrow d must be a multiple of 32"
+                        ));
                     }
                     let code = rec["code"].as_str().ok_or("packedrow record has no code")?;
                     let ct = codes::by_name(code).ok_or_else(|| {
                         format!("tensor {name}: code {code} is not in the v2 fq ladder")
                     })?;
                     if ct.v == 16 && shape[1] % 64 != 0 {
-                        return Err(format!("tensor {name}: V=16 packedrow d must be a multiple of 64"));
+                        return Err(format!(
+                            "tensor {name}: V=16 packedrow d must be a multiple of 64"
+                        ));
                     }
                     if !parts.contains_key("scale") || !parts.contains_key("streams") {
-                        return Err(format!("tensor {name}: packedrow missing scale/streams parts"));
+                        return Err(format!(
+                            "tensor {name}: packedrow missing scale/streams parts"
+                        ));
                     }
                 }
                 "exact" => {
@@ -268,7 +299,9 @@ impl Checkpoint {
     }
 
     fn shard_of(&self, rec: &Value) -> Result<&Shard, String> {
-        let shard = rec["shard"].as_u64().ok_or("record shard is not an integer")? as usize;
+        let shard = rec["shard"]
+            .as_u64()
+            .ok_or("record shard is not an integer")? as usize;
         self.shards
             .get(shard)
             .ok_or_else(|| "shard index out of range".to_string())
@@ -335,7 +368,9 @@ impl Checkpoint {
             let got = hex::encode(h.finalize());
             let want = expected[name].as_str().unwrap_or("");
             if got != want {
-                return Err(format!("tensor {name}: tensor_sha256 mismatch ({got} != {want})"));
+                return Err(format!(
+                    "tensor {name}: tensor_sha256 mismatch ({got} != {want})"
+                ));
             }
         }
         Ok(())
@@ -404,12 +439,24 @@ impl Checkpoint {
                 let raw = self.part_bytes(rec, "data")?.to_vec();
                 let dtype: DType = rec["dtype"].as_str().unwrap().parse()?;
                 let v = exact_to_f32(dtype, &raw)?;
-                Ok(Decoded { kind, shape, stored: raw, rotated_f32: v.clone(), original_f32: v })
+                Ok(Decoded {
+                    kind,
+                    shape,
+                    stored: raw,
+                    rotated_f32: v.clone(),
+                    original_f32: v,
+                })
             }
             "signs" => {
                 let s = self.signs_of(name)?;
                 let v: Vec<f32> = s.iter().map(|&b| if b != 0 { -1.0 } else { 1.0 }).collect();
-                Ok(Decoded { kind, shape, stored: s, rotated_f32: v.clone(), original_f32: v })
+                Ok(Decoded {
+                    kind,
+                    shape,
+                    stored: s,
+                    rotated_f32: v.clone(),
+                    original_f32: v,
+                })
             }
             "packed" | "plain8" => {
                 let (rows, cols) = (shape[0], shape[1]);
@@ -466,52 +513,54 @@ impl Checkpoint {
                     .collect();
                 let parts: Vec<(Vec<u8>, Vec<f32>, Vec<f32>)> = chunks
                     .par_iter()
-                    .map(|&(lo, hi)| -> Result<(Vec<u8>, Vec<f32>, Vec<f32>), String> {
-                        let nrows = hi - lo;
-                        let (q, rot) = match ct {
-                            Some(ct) => {
-                                let w = ct.words;
-                                let streams = streams.as_ref().unwrap();
-                                // Input-major [K/16, N/16, W] on disk ->
-                                // row-major tiles of this chunk.
-                                let mut q_tiles = Vec::with_capacity(nrows * cols);
-                                for tr in lo / 16..hi / 16 {
-                                    for tc in 0..ct_cols {
-                                        let base = (tc * rt + tr) * w;
-                                        q_tiles.extend_from_slice(&rings::decode_ring(
-                                            &streams[base..base + w],
-                                            256,
-                                            ct,
-                                        )?);
+                    .map(
+                        |&(lo, hi)| -> Result<(Vec<u8>, Vec<f32>, Vec<f32>), String> {
+                            let nrows = hi - lo;
+                            let (q, rot) = match ct {
+                                Some(ct) => {
+                                    let w = ct.words;
+                                    let streams = streams.as_ref().unwrap();
+                                    // Input-major [K/16, N/16, W] on disk ->
+                                    // row-major tiles of this chunk.
+                                    let mut q_tiles = Vec::with_capacity(nrows * cols);
+                                    for tr in lo / 16..hi / 16 {
+                                        for tc in 0..ct_cols {
+                                            let base = (tc * rt + tr) * w;
+                                            q_tiles.extend_from_slice(&rings::decode_ring(
+                                                &streams[base..base + w],
+                                                256,
+                                                ct,
+                                            )?);
+                                        }
                                     }
+                                    let q = decode::tiles_to_matrix(&q_tiles, nrows, cols);
+                                    let rot =
+                                        decode::q_to_weight(&q, ct, unit.unwrap(), &srow[lo..hi]);
+                                    (q, rot)
                                 }
-                                let q = decode::tiles_to_matrix(&q_tiles, nrows, cols);
-                                let rot =
-                                    decode::q_to_weight(&q, ct, unit.unwrap(), &srow[lo..hi]);
-                                (q, rot)
-                            }
-                            None => {
-                                let all = q_u8.as_ref().unwrap();
-                                let q = all[lo * cols..hi * cols].to_vec();
-                                let rot: Vec<f32> = q
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, &qv)| (qv as f32 - 128.0) * srow[lo + i / cols])
-                                    .collect();
-                                (q, rot)
-                            }
-                        };
-                        let original = decode::unrotate(
-                            &rot,
-                            nrows,
-                            cols,
-                            sig_in.as_deref(),
-                            rot_in,
-                            sig_out.as_ref().map(|s| &s[lo..hi]),
-                            rot_out,
-                        );
-                        Ok((q, rot, original))
-                    })
+                                None => {
+                                    let all = q_u8.as_ref().unwrap();
+                                    let q = all[lo * cols..hi * cols].to_vec();
+                                    let rot: Vec<f32> = q
+                                        .iter()
+                                        .enumerate()
+                                        .map(|(i, &qv)| (qv as f32 - 128.0) * srow[lo + i / cols])
+                                        .collect();
+                                    (q, rot)
+                                }
+                            };
+                            let original = decode::unrotate(
+                                &rot,
+                                nrows,
+                                cols,
+                                sig_in.as_deref(),
+                                rot_in,
+                                sig_out.as_ref().map(|s| &s[lo..hi]),
+                                rot_out,
+                            );
+                            Ok((q, rot, original))
+                        },
+                    )
                     .collect::<Result<_, String>>()?;
                 let mut q_all = Vec::with_capacity(rows * cols);
                 let mut rot_all = Vec::with_capacity(rows * cols);

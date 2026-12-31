@@ -60,7 +60,10 @@ fn rowwise_ok(a: &[f32], ref_: &[f32], rows: usize, cols: usize) -> Result<bool,
         return Ok(false);
     }
     for r in 0..rows {
-        let (ar, rr) = (&a[r * cols..(r + 1) * cols], &ref_[r * cols..(r + 1) * cols]);
+        let (ar, rr) = (
+            &a[r * cols..(r + 1) * cols],
+            &ref_[r * cols..(r + 1) * cols],
+        );
         let d = ar
             .iter()
             .zip(rr)
@@ -123,7 +126,11 @@ fn check_folder(dir: &Path, entry: &Value) {
     for shard in entry["shards"].as_array().unwrap() {
         let path = dir.join(shard["file"].as_str().unwrap());
         let bytes = std::fs::read(&path).unwrap();
-        assert_eq!(bytes.len() as u64, shard["bytes"].as_u64().unwrap(), "shard size");
+        assert_eq!(
+            bytes.len() as u64,
+            shard["bytes"].as_u64().unwrap(),
+            "shard size"
+        );
         assert_eq!(
             hex::encode(Sha256::digest(&bytes)),
             shard["sha256"].as_str().unwrap(),
@@ -141,7 +148,16 @@ fn check_folder(dir: &Path, entry: &Value) {
         assert_eq!(dec.kind, kind, "{name}: kind");
         match kind {
             "packed" | "plain8" => {
-                assert_eq!(dec.shape, golden["shape"].as_array().unwrap().iter().map(|d| d.as_u64().unwrap() as usize).collect::<Vec<_>>(), "{name}: shape");
+                assert_eq!(
+                    dec.shape,
+                    golden["shape"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|d| d.as_u64().unwrap() as usize)
+                        .collect::<Vec<_>>(),
+                    "{name}: shape"
+                );
                 // Rotated basis: bit-exact.
                 assert_eq!(
                     f32_sha256(&dec.rotated_f32),
@@ -183,7 +199,10 @@ fn check_folder(dir: &Path, entry: &Value) {
                     golden["values_f32_sha256"].as_str().unwrap(),
                     "{name}: values_f32_sha256"
                 );
-                assert!(same_bits(&golden["first16"], &dec.rotated_f32), "{name}: first16");
+                assert!(
+                    same_bits(&golden["first16"], &dec.rotated_f32),
+                    "{name}: first16"
+                );
             }
             "exact" => {
                 assert_eq!(
@@ -199,7 +218,10 @@ fn check_folder(dir: &Path, entry: &Value) {
                     "{name}: neg_sha256"
                 );
                 let first16: Vec<f32> = dec.stored.iter().take(16).map(|&b| b as f32).collect();
-                assert!(same_bits(&golden["first16_neg"], &first16), "{name}: first16_neg");
+                assert!(
+                    same_bits(&golden["first16_neg"], &first16),
+                    "{name}: first16_neg"
+                );
                 assert_eq!(golden["n"].as_u64().unwrap() as usize, dec.stored.len());
             }
             other => panic!("{name}: unexpected golden kind {other}"),
@@ -218,5 +240,8 @@ fn vectors_v2_single_and_sharded() {
     check_folder(&dir.join("single"), &files["single"]);
     check_folder(&dir.join("sharded"), &files["sharded"]);
     // Layout invariance: identical logical tensors and digest.
-    assert_eq!(files["single"]["weights_sha256"], files["sharded"]["weights_sha256"]);
+    assert_eq!(
+        files["single"]["weights_sha256"],
+        files["sharded"]["weights_sha256"]
+    );
 }
