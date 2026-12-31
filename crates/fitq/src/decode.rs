@@ -47,19 +47,62 @@ fn fwht_block(x: &mut [f64]) {
     let b = x.len();
     let mut h = 1;
     while h < b {
-        for i in (0..b).step_by(2 * h) {
-            for j in 0..h {
-                let a = x[i + j];
-                let c = x[i + h + j];
-                x[i + j] = a + c;
-                x[i + h + j] = a - c;
-            }
-        }
+        fwht_stage(x, h);
         h *= 2;
     }
     let scale = 1.0 / (b as f64).sqrt();
     for v in x.iter_mut() {
         *v *= scale;
+    }
+}
+
+/// One butterfly stage with sub-block half-width `h`. Each element keeps
+/// exactly the scalar operation order, so the SIMD and scalar paths are
+/// bit-identical.
+fn fwht_stage(x: &mut [f64], h: usize) {
+    if h == 1 {
+        // Adjacent pairs; left as scalar (one stage out of log2(b)).
+        for i in (0..x.len()).step_by(2) {
+            let a = x[i];
+            let c = x[i + 1];
+            x[i] = a + c;
+            x[i + 1] = a - c;
+        }
+    } else {
+        // Safety: NEON is baseline on aarch64. The loop ranges keep every
+        // load/store inside `x`: j + 2 <= h and i + 2*h <= b.
+        unsafe { fwht_stage_simd(x, h) };
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "neon")]
+unsafe fn fwht_stage_simd(x: &mut [f64], h: usize) {
+    use std::arch::aarch64::*;
+    let b = x.len();
+    let ptr = x.as_mut_ptr();
+    for i in (0..b).step_by(2 * h) {
+        for j in (0..h).step_by(2) {
+            let a = unsafe { vld1q_f64(ptr.add(i + j)) };
+            let c = unsafe { vld1q_f64(ptr.add(i + h + j)) };
+            unsafe {
+                vst1q_f64(ptr.add(i + j), vaddq_f64(a, c));
+                vst1q_f64(ptr.add(i + h + j), vsubq_f64(a, c));
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+unsafe fn fwht_stage_simd(x: &mut [f64], h: usize) {
+    let b = x.len();
+    for i in (0..b).step_by(2 * h) {
+        for j in 0..h {
+            let a = x[i + j];
+            let c = x[i + h + j];
+            x[i + j] = a + c;
+            x[i + h + j] = a - c;
+        }
     }
 }
 
@@ -122,6 +165,53 @@ pub fn unrotate(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Scalar reference of the butterfly network, for the SIMD parity test.
+    fn fwht_scalar_reference(x: &mut [f64]) {
+        let b = x.len();
+        let mut h = 1;
+        while h < b {
+            for i in (0..b).step_by(2 * h) {
+                for j in 0..h {
+                    let a = x[i + j];
+                    let c = x[i + h + j];
+                    x[i + j] = a + c;
+                    x[i + h + j] = a - c;
+                }
+            }
+            h *= 2;
+        }
+        let scale = 1.0 / (b as f64).sqrt();
+        for v in x.iter_mut() {
+            *v *= scale;
+        }
+    }
+
+    #[test]
+    fn fwht_simd_matches_scalar_bit_exactly() {
+        let mut state = 0x9e37_79b9u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for b in [2usize, 4, 8, 16, 32, 64, 128, 256, 1024] {
+            for _ in 0..8 {
+                // Finite values in [-2, -1] u [1, 2) with random mantissas.
+                let original: Vec<f64> = (0..b)
+                    .map(|_| f64::from_bits((next() & 0x800f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000))
+                    .collect();
+                let mut reference = original.clone();
+                fwht_scalar_reference(&mut reference);
+                let mut got = original;
+                fwht_block(&mut got);
+                for (i, (&a, &r)) in got.iter().zip(&reference).enumerate() {
+                    assert_eq!(a.to_bits(), r.to_bits(), "b={b} element {i}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn fwht_matches_sylvester_h4() {
