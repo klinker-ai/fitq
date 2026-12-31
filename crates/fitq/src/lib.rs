@@ -5,6 +5,7 @@
 //! bit-identical on every platform; unrotation accumulates in `f64` in the
 //! reference operation order with a single rounding to `f32`.
 
+pub mod bfp;
 pub mod canon;
 pub mod checkpoint;
 pub mod codes;

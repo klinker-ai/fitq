@@ -1,0 +1,10 @@
+[package]
+name = "bfp-hardware-gen"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tt-layout = { path = "../../../metalium-rs/crates/tt-layout" }
+serde_json = "1"
+
+[workspace]

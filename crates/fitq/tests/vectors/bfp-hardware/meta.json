@@ -1,0 +1,194 @@
+[
+  {
+    "cols": 32,
+    "format": "bfp2",
+    "input": "0_random_32x32.in.bin",
+    "name": "0_random_32x32",
+    "packed": "0_random_32x32.bfp2.hardware.packed.bin",
+    "rows": 32
+  },
+  {
+    "cols": 32,
+    "format": "bfp4",
+    "input": "0_random_32x32.in.bin",
+    "name": "0_random_32x32",
+    "packed": "0_random_32x32.bfp4.hardware.packed.bin",
+    "rows": 32
+  },
+  {
+    "cols": 32,
+    "format": "bfp8",
+    "input": "0_random_32x32.in.bin",
+    "name": "0_random_32x32",
+    "packed": "0_random_32x32.bfp8.hardware.packed.bin",
+    "rows": 32
+  },
+  {
+    "cols": 100,
+    "format": "bfp2",
+    "input": "1_random-small_70x100.in.bin",
+    "name": "1_random-small_70x100",
+    "packed": "1_random-small_70x100.bfp2.hardware.packed.bin",
+    "rows": 70
+  },
+  {
+    "cols": 100,
+    "format": "bfp4",
+    "input": "1_random-small_70x100.in.bin",
+    "name": "1_random-small_70x100",
+    "packed": "1_random-small_70x100.bfp4.hardware.packed.bin",
+    "rows": 70
+  },
+  {
+    "cols": 100,
+    "format": "bfp8",
+    "input": "1_random-small_70x100.in.bin",
+    "name": "1_random-small_70x100",
+    "packed": "1_random-small_70x100.bfp8.hardware.packed.bin",
+    "rows": 70
+  },
+  {
+    "cols": 65,
+    "format": "bfp2",
+    "input": "2_specials_33x65.in.bin",
+    "name": "2_specials_33x65",
+    "packed": "2_specials_33x65.bfp2.hardware.packed.bin",
+    "rows": 33
+  },
+  {
+    "cols": 65,
+    "format": "bfp4",
+    "input": "2_specials_33x65.in.bin",
+    "name": "2_specials_33x65",
+    "packed": "2_specials_33x65.bfp4.hardware.packed.bin",
+    "rows": 33
+  },
+  {
+    "cols": 65,
+    "format": "bfp8",
+    "input": "2_specials_33x65.in.bin",
+    "name": "2_specials_33x65",
+    "packed": "2_specials_33x65.bfp8.hardware.packed.bin",
+    "rows": 33
+  },
+  {
+    "cols": 3,
+    "format": "bfp2",
+    "input": "3_constant_5x3.in.bin",
+    "name": "3_constant_5x3",
+    "packed": "3_constant_5x3.bfp2.hardware.packed.bin",
+    "rows": 5
+  },
+  {
+    "cols": 3,
+    "format": "bfp4",
+    "input": "3_constant_5x3.in.bin",
+    "name": "3_constant_5x3",
+    "packed": "3_constant_5x3.bfp4.hardware.packed.bin",
+    "rows": 5
+  },
+  {
+    "cols": 3,
+    "format": "bfp8",
+    "input": "3_constant_5x3.in.bin",
+    "name": "3_constant_5x3",
+    "packed": "3_constant_5x3.bfp8.hardware.packed.bin",
+    "rows": 5
+  },
+  {
+    "cols": 48,
+    "format": "bfp2",
+    "input": "4_dyadic_64x48.in.bin",
+    "name": "4_dyadic_64x48",
+    "packed": "4_dyadic_64x48.bfp2.hardware.packed.bin",
+    "rows": 64
+  },
+  {
+    "cols": 48,
+    "format": "bfp4",
+    "input": "4_dyadic_64x48.in.bin",
+    "name": "4_dyadic_64x48",
+    "packed": "4_dyadic_64x48.bfp4.hardware.packed.bin",
+    "rows": 64
+  },
+  {
+    "cols": 48,
+    "format": "bfp8",
+    "input": "4_dyadic_64x48.in.bin",
+    "name": "4_dyadic_64x48",
+    "packed": "4_dyadic_64x48.bfp8.hardware.packed.bin",
+    "rows": 64
+  },
+  {
+    "cols": 1,
+    "format": "bfp2",
+    "input": "5_single_1x1.in.bin",
+    "name": "5_single_1x1",
+    "packed": "5_single_1x1.bfp2.hardware.packed.bin",
+    "rows": 1
+  },
+  {
+    "cols": 1,
+    "format": "bfp4",
+    "input": "5_single_1x1.in.bin",
+    "name": "5_single_1x1",
+    "packed": "5_single_1x1.bfp4.hardware.packed.bin",
+    "rows": 1
+  },
+  {
+    "cols": 1,
+    "format": "bfp8",
+    "input": "5_single_1x1.in.bin",
+    "name": "5_single_1x1",
+    "packed": "5_single_1x1.bfp8.hardware.packed.bin",
+    "rows": 1
+  },
+  {
+    "cols": 16,
+    "format": "bfp2",
+    "input": "6_ramp_16x16.in.bin",
+    "name": "6_ramp_16x16",
+    "packed": "6_ramp_16x16.bfp2.hardware.packed.bin",
+    "rows": 16
+  },
+  {
+    "cols": 16,
+    "format": "bfp4",
+    "input": "6_ramp_16x16.in.bin",
+    "name": "6_ramp_16x16",
+    "packed": "6_ramp_16x16.bfp4.hardware.packed.bin",
+    "rows": 16
+  },
+  {
+    "cols": 16,
+    "format": "bfp8",
+    "input": "6_ramp_16x16.in.bin",
+    "name": "6_ramp_16x16",
+    "packed": "6_ramp_16x16.bfp8.hardware.packed.bin",
+    "rows": 16
+  },
+  {
+    "cols": 32,
+    "format": "bfp2",
+    "input": "7_mixed-exponents_32x32.in.bin",
+    "name": "7_mixed-exponents_32x32",
+    "packed": "7_mixed-exponents_32x32.bfp2.hardware.packed.bin",
+    "rows": 32
+  },
+  {
+    "cols": 32,
+    "format": "bfp4",
+    "input": "7_mixed-exponents_32x32.in.bin",
+    "name": "7_mixed-exponents_32x32",
+    "packed": "7_mixed-exponents_32x32.bfp4.hardware.packed.bin",
+    "rows": 32
+  },
+  {
+    "cols": 32,
+    "format": "bfp8",
+    "input": "7_mixed-exponents_32x32.in.bin",
+    "name": "7_mixed-exponents_32x32",
+    "packed": "7_mixed-exponents_32x32.bfp8.hardware.packed.bin",
+    "rows": 32
+  }
+]
