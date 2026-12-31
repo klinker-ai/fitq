@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -415,34 +416,6 @@ impl Checkpoint {
                 let rot_in = rec["rot_in"].as_u64().unwrap() as usize;
                 let rot_out = rec["rot_out"].as_u64().unwrap() as usize;
                 let srow = self.part_f32s(rec, "s_row")?;
-                let (q, rot) = if kind == "packed" {
-                    let ct = codes::by_name(rec["code"].as_str().unwrap()).unwrap();
-                    let unit = rec["unit"].as_f64().ok_or("unit is not a number")? as f32;
-                    let streams = self.part_u32s(rec, "streams")?;
-                    let w = ct.words;
-                    let rt = rows / 16;
-                    let ct_cols = cols / 16;
-                    // Input-major [K/16, N/16, W] on disk -> row-major tiles.
-                    let mut q_tiles = Vec::with_capacity(rows * cols);
-                    for tr in 0..rt {
-                        for tc in 0..ct_cols {
-                            let base = (tc * rt + tr) * w;
-                            let tile = rings::decode_ring(&streams[base..base + w], 256, ct)?;
-                            q_tiles.extend_from_slice(&tile);
-                        }
-                    }
-                    let q = decode::tiles_to_matrix(&q_tiles, rows, cols);
-                    let rot = decode::q_to_weight(&q, ct, unit, &srow);
-                    (q, rot)
-                } else {
-                    let q = self.part_u8s(rec, "u8")?;
-                    let rot: Vec<f32> = q
-                        .iter()
-                        .enumerate()
-                        .map(|(i, &qv)| (qv as f32 - 128.0) * srow[i / cols])
-                        .collect();
-                    (q, rot)
-                };
                 let sig_in = if rot_in > 1 {
                     Some(self.signs_of(rec["sign_in"].as_str().unwrap())?)
                 } else {
@@ -458,20 +431,138 @@ impl Checkpoint {
                 } else {
                     None
                 };
-                let original =
-                    decode::unrotate(&rot, rows, cols, sig_in.as_deref(), rot_in, sig_out.as_deref(), rot_out);
-                Ok(Decoded { kind, shape, stored: q, rotated_f32: rot, original_f32: original })
+                // Decode in row chunks aligned to 16 rows and `rot_out` (as
+                // reader2 does). Chunks are independent and no Hadamard block
+                // crosses a chunk boundary, so parallel and sequential
+                // results are bit-identical.
+                let m = 16.max(rot_out);
+                let rows_per = (1usize << 22) / cols.max(1);
+                let step = m.max(rows_per / m * m);
+                let ct = if kind == "packed" {
+                    Some(codes::by_name(rec["code"].as_str().unwrap()).unwrap())
+                } else {
+                    None
+                };
+                let unit = if kind == "packed" {
+                    Some(rec["unit"].as_f64().ok_or("unit is not a number")? as f32)
+                } else {
+                    None
+                };
+                let streams = if kind == "packed" {
+                    Some(self.part_u32s(rec, "streams")?)
+                } else {
+                    None
+                };
+                let q_u8 = if kind == "plain8" {
+                    Some(self.part_u8s(rec, "u8")?)
+                } else {
+                    None
+                };
+                let rt = rows / 16;
+                let ct_cols = cols / 16;
+                let chunks: Vec<(usize, usize)> = (0..rows)
+                    .step_by(step)
+                    .map(|lo| (lo, (lo + step).min(rows)))
+                    .collect();
+                let parts: Vec<(Vec<u8>, Vec<f32>, Vec<f32>)> = chunks
+                    .par_iter()
+                    .map(|&(lo, hi)| -> Result<(Vec<u8>, Vec<f32>, Vec<f32>), String> {
+                        let nrows = hi - lo;
+                        let (q, rot) = match ct {
+                            Some(ct) => {
+                                let w = ct.words;
+                                let streams = streams.as_ref().unwrap();
+                                // Input-major [K/16, N/16, W] on disk ->
+                                // row-major tiles of this chunk.
+                                let mut q_tiles = Vec::with_capacity(nrows * cols);
+                                for tr in lo / 16..hi / 16 {
+                                    for tc in 0..ct_cols {
+                                        let base = (tc * rt + tr) * w;
+                                        q_tiles.extend_from_slice(&rings::decode_ring(
+                                            &streams[base..base + w],
+                                            256,
+                                            ct,
+                                        )?);
+                                    }
+                                }
+                                let q = decode::tiles_to_matrix(&q_tiles, nrows, cols);
+                                let rot =
+                                    decode::q_to_weight(&q, ct, unit.unwrap(), &srow[lo..hi]);
+                                (q, rot)
+                            }
+                            None => {
+                                let all = q_u8.as_ref().unwrap();
+                                let q = all[lo * cols..hi * cols].to_vec();
+                                let rot: Vec<f32> = q
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, &qv)| (qv as f32 - 128.0) * srow[lo + i / cols])
+                                    .collect();
+                                (q, rot)
+                            }
+                        };
+                        let original = decode::unrotate(
+                            &rot,
+                            nrows,
+                            cols,
+                            sig_in.as_deref(),
+                            rot_in,
+                            sig_out.as_ref().map(|s| &s[lo..hi]),
+                            rot_out,
+                        );
+                        Ok((q, rot, original))
+                    })
+                    .collect::<Result<_, String>>()?;
+                let mut q_all = Vec::with_capacity(rows * cols);
+                let mut rot_all = Vec::with_capacity(rows * cols);
+                let mut orig_all = Vec::with_capacity(rows * cols);
+                for (q, rot, orig) in parts {
+                    q_all.extend_from_slice(&q);
+                    rot_all.extend_from_slice(&rot);
+                    orig_all.extend_from_slice(&orig);
+                }
+                Ok(Decoded {
+                    kind,
+                    shape,
+                    stored: q_all,
+                    rotated_f32: rot_all,
+                    original_f32: orig_all,
+                })
             }
             "int8row" => {
-                let cols = shape[1];
+                let (rows, cols) = (shape[0], shape[1]);
                 let scale = self.part_f16s_f32(rec, "scale")?;
                 let q = self.part_u8s(rec, "u8")?;
-                let v: Vec<f32> = q
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &qv)| (qv as f32 - 128.0) * scale[i / cols])
+                let step = ((1usize << 22) / cols.max(1)).max(1);
+                let chunks: Vec<(usize, usize)> = (0..rows)
+                    .step_by(step)
+                    .map(|lo| (lo, (lo + step).min(rows)))
                     .collect();
-                Ok(Decoded { kind, shape, stored: q, rotated_f32: v.clone(), original_f32: v })
+                let parts: Vec<(Vec<u8>, Vec<f32>)> = chunks
+                    .par_iter()
+                    .map(|&(lo, hi)| {
+                        let qq = q[lo * cols..hi * cols].to_vec();
+                        let v: Vec<f32> = qq
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &qv)| (qv as f32 - 128.0) * scale[lo + i / cols])
+                            .collect();
+                        (qq, v)
+                    })
+                    .collect();
+                let mut q_all = Vec::with_capacity(rows * cols);
+                let mut v_all = Vec::with_capacity(rows * cols);
+                for (qq, v) in parts {
+                    q_all.extend_from_slice(&qq);
+                    v_all.extend_from_slice(&v);
+                }
+                Ok(Decoded {
+                    kind,
+                    shape,
+                    stored: q_all,
+                    rotated_f32: v_all.clone(),
+                    original_f32: v_all,
+                })
             }
             "packedrow" => {
                 let (rows, d) = (shape[0], shape[1] as u32);
@@ -487,16 +578,39 @@ impl Checkpoint {
                         rows * rw
                     ));
                 }
-                let mut q = Vec::with_capacity(rows * d as usize);
-                for r in 0..rows {
-                    q.extend_from_slice(&rings::packed_row_q(
-                        &streams[r * rw..(r + 1) * rw],
-                        d,
-                        ct,
-                    )?);
+                let step = ((1usize << 22) / d as usize).max(1);
+                let chunks: Vec<(usize, usize)> = (0..rows)
+                    .step_by(step)
+                    .map(|lo| (lo, (lo + step).min(rows)))
+                    .collect();
+                let parts: Vec<(Vec<u8>, Vec<f32>)> = chunks
+                    .par_iter()
+                    .map(|&(lo, hi)| -> Result<(Vec<u8>, Vec<f32>), String> {
+                        let mut q = Vec::with_capacity((hi - lo) * d as usize);
+                        for r in lo..hi {
+                            q.extend_from_slice(&rings::packed_row_q(
+                                &streams[r * rw..(r + 1) * rw],
+                                d,
+                                ct,
+                            )?);
+                        }
+                        let v = decode::q_to_weight(&q, ct, unit, &scale[lo..hi]);
+                        Ok((q, v))
+                    })
+                    .collect::<Result<_, String>>()?;
+                let mut q_all = Vec::with_capacity(rows * d as usize);
+                let mut v_all = Vec::with_capacity(rows * d as usize);
+                for (q, v) in parts {
+                    q_all.extend_from_slice(&q);
+                    v_all.extend_from_slice(&v);
                 }
-                let v = decode::q_to_weight(&q, ct, unit, &scale);
-                Ok(Decoded { kind, shape, stored: q, rotated_f32: v.clone(), original_f32: v })
+                Ok(Decoded {
+                    kind,
+                    shape,
+                    stored: q_all,
+                    rotated_f32: v_all.clone(),
+                    original_f32: v_all,
+                })
             }
             other => Err(format!("tensor {name}: cannot decode kind {other}")),
         }
