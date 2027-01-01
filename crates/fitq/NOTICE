@@ -1,8 +1,26 @@
-FITQ 2.0 format specification, code tables and reference implementations
-are by Morrowmake (Copyright 2026 Morrowmake).
+FITQ 2.0 format specification, code tables and conformance vectors
+are by Morrowmake (Copyright 2026 Morrowmake,
+https://github.com/Morrowmake/fitq).
 
-- FORMAT.md and the `fq` code ladder tables: CC BY 4.0 (see LICENSE-CC-BY-4.0).
-- Python reader2 and C99 reference decoder: Apache-2.0.
+- FORMAT.md and the `fq` code ladder tables: CC BY 4.0 (see
+  LICENSE-CC-BY-4.0). The `vectors_v2` test checkpoints committed under
+  crates/fitq/tests/vectors_v2/ are unmodified copies of Morrowmake's
+  synthetic conformance vectors, also CC BY 4.0.
+- Python reader2 and the C99 reference decoder: Apache-2.0.
+
+Includes or derived from FITQ by Morrowmake
+(https://github.com/Morrowmake/fitq), Apache-2.0 / CC-BY-4.0.
+
+BFP pack/unpack reference semantics and test vectors: rapidtt
+(https://github.com/lu-zero/rapidtt), Apache-2.0 — see
+crates/fitq/tests/vectors/bfp-inputs/, generated with rapidtt's
+nn/weights.py on synthetic data.
+
+The hardware BFP packer semantics and the bfp-hardware test vectors:
+metalium-rs (https://github.com/Knight-Ops/metalium-rs), Apache-2.0 as
+declared in its workspace Cargo.toml — see
+crates/fitq/tests/vectors/bfp-hardware/, generated with tt-layout's
+bfp::pack_tiles on synthetic data.
 
 This Rust implementation is an independent implementation; it follows the
 published specification and the public conformance vectors.
