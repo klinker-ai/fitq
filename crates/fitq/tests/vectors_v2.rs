@@ -14,9 +14,10 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 fn vectors_dir() -> PathBuf {
+    // Committed synthetic checkpoints; FITQ_VECTORS overrides the location.
     std::env::var_os("FITQ_VECTORS")
         .map(PathBuf::from)
-        .expect("set FITQ_VECTORS to the vectors_v2 directory")
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors_v2"))
 }
 
 fn f32_sha256(v: &[f32]) -> String {

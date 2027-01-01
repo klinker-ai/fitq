@@ -31,3 +31,19 @@ scalar kernel is ~2.5x that; 128 threads give ~34x the reader2 average.
 
 BFP pack NEON kernels are not landed yet (the hardware group is branchless
 and auto-vectorizes); ring window/fine extraction is still scalar.
+
+## `fitq decode-all` (full checkpoint, CLI)
+
+Checkpoint: the same Glimmer FITQ2-3.8bpw folder, all 1436 non-`signs`
+tensors (29,776,626,688 elements, 111 GB of `.npy`), 128 threads, release
+build (`examples` equivalent: `fitq decode-all`).
+
+| Tool | Wall | Throughput |
+|---|---|---|
+| NumPy `reader2` (`decode_all.py`) | 2867 s | ~9.7 M elements/s |
+| `fitq decode-all` | **67.6 s** | 440.7 M elements/s (42x) |
+
+Output parity against the reader2 `.npy` files, all 1436 tensors: 99.9085%
+of elements bit-exact; worst rowwise margin 0.4874 against the FORMAT.md
+§7.4 limit of 1.0; no tensor outside the allowance. `fitq verify` on the
+same checkpoint (full shard/tensor/source-file hashes) passes in 19.6 s.
