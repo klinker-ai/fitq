@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="fq-figure" width="1024" height="461" viewBox="0 0 720 324" role="img" aria-label="Decode wall time: fitq scalar and NEON kernels against reader2 NumPy, single tensor and full checkpoint.">
+<style>
+.fq-figure {
+    --ink: #17181a;
+    --muted: #6b6b6b;
+    --accent: #2f8f8f;
+    --green: #3e8e41;
+    --partial: #5f8787;
+    --bad: #c95050;
+    --warn: #c46a6a;
+}
+@media (prefers-color-scheme: dark) {
+    .fq-figure {
+        --ink: #e6e6e6;
+        --muted: #a8a8a8;
+        --accent: #7fd1d1;
+        --green: #7fd17f;
+        --partial: #afd0d0;
+        --bad: #ef7f7f;
+        --warn: #e7a0a0;
+    }
+}
+.fq-ink { fill: var(--ink); }
+.fq-muted { fill: var(--muted); }
+.fq-accent { fill: var(--accent); }
+.fq-green { fill: var(--green); }
+.fq-partial { fill: var(--partial); }
+.fq-bad { fill: var(--bad); }
+.fq-warn { fill: var(--warn); }
+.fq-grid { stroke: var(--muted); stroke-opacity: 0.35; }
+</style>
+<rect width="720" height="324" fill="none"/>
+<text x="10.0" y="18.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-accent" text-anchor="start" font-weight="600">Decode one tensor - Glimmer up_proj, 132.9M elements</text>
+<line x1="168" y1="30" x2="168" y2="160" class="fq-grid" stroke-width="1"/>
+<text x="168.0" y="177.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">0.1 s</text>
+<line x1="264" y1="30" x2="264" y2="160" class="fq-grid" stroke-width="1"/>
+<text x="264.0" y="177.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">1 s</text>
+<line x1="360" y1="30" x2="360" y2="160" class="fq-grid" stroke-width="1"/>
+<text x="360.0" y="177.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">10 s</text>
+<text x="160.0" y="43.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">fitq scalar</text>
+<rect x="168" y="35" width="166.2" height="16" rx="2" class="fq-partial"/>
+<text x="340.2" y="43.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">5.38 s</text>
+<text x="160.0" y="69.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">+ NEON FWHT</text>
+<rect x="168" y="61" width="156.3" height="16" rx="2" class="fq-partial"/>
+<text x="330.3" y="69.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">4.25 s</text>
+<text x="160.0" y="95.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">+ NEON ring decode</text>
+<rect x="168" y="87" width="154.0" height="16" rx="2" class="fq-green"/>
+<text x="328.0" y="95.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">4.02 s</text>
+<text x="160.0" y="121.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">128 threads, scalar</text>
+<rect x="168" y="113" width="58.2" height="16" rx="2" class="fq-accent"/>
+<text x="232.2" y="121.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">0.40 s</text>
+<text x="160.0" y="147.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">128 threads, NEON</text>
+<rect x="168" y="139" width="55.4" height="16" rx="2" class="fq-green"/>
+<text x="229.4" y="147.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">0.38 s</text>
+<text x="10.0" y="212.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-accent" text-anchor="start" font-weight="600">Decode all 1436 tensors - 111 GB of .npy</text>
+<line x1="168" y1="224" x2="168" y2="276" class="fq-grid" stroke-width="1"/>
+<text x="168.0" y="293.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">10 s</text>
+<line x1="264" y1="224" x2="264" y2="276" class="fq-grid" stroke-width="1"/>
+<text x="264.0" y="293.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">100 s</text>
+<line x1="360" y1="224" x2="360" y2="276" class="fq-grid" stroke-width="1"/>
+<text x="360.0" y="293.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">1000 s</text>
+<line x1="456" y1="224" x2="456" y2="276" class="fq-grid" stroke-width="1"/>
+<text x="456.0" y="293.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">10000 s</text>
+<text x="160.0" y="237.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">reader2 NumPy</text>
+<rect x="168" y="229" width="235.9" height="16" rx="2" class="fq-bad"/>
+<text x="409.9" y="237.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">2867 s</text>
+<text x="160.0" y="263.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="end" dominant-baseline="central">fitq decode-all</text>
+<rect x="168" y="255" width="79.7" height="16" rx="2" class="fq-green"/>
+<text x="253.7" y="263.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="start" dominant-baseline="central">67.6 s</text>
+<text x="312.0" y="314.0" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" class="fq-muted" text-anchor="middle">decode wall time, log scale</text>
+</svg>

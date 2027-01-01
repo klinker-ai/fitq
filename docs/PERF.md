@@ -1,5 +1,9 @@
 # Measured performance
 
+![Decode performance](performance.svg)
+
+*Regenerate the figure with `scripts/performance.py docs/performance.svg`.*
+
 All numbers on this host: Ampere-1a (aarch64, 128 CPUs; NEON, dotprod,
 i8mm, bf16; no SVE, no GPU), rustc 1.101.0, release profile,
 `-C target-cpu=native` (`.cargo/config.toml`). No numbers are estimated.
