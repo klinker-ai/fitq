@@ -36,7 +36,7 @@ impl Shard {
                 path.display()
             ));
         }
-        let header: serde_json::Value = serde_json::from_slice(&mmap[8..data])
+        let header: serde_json::Value = crate::nodup::from_slice_no_dup(&mmap[8..data])
             .map_err(|e| format!("{}: invalid safetensors header JSON: {e}", path.display()))?;
         let mut tensors = HashMap::new();
         for (name, info) in header

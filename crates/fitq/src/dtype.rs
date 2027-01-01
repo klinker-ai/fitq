@@ -17,12 +17,15 @@ pub enum DType {
     F64,
     F8E4M3,
     F8E5M2,
+    F8E8M0,
 }
 
 impl DType {
     pub fn itemsize(self) -> usize {
         match self {
-            DType::Bool | DType::U8 | DType::I8 | DType::F8E4M3 | DType::F8E5M2 => 1,
+            DType::Bool | DType::U8 | DType::I8 | DType::F8E4M3 | DType::F8E5M2 | DType::F8E8M0 => {
+                1
+            }
             DType::U16 | DType::I16 | DType::F16 | DType::Bf16 => 2,
             DType::U32 | DType::I32 | DType::F32 => 4,
             DType::U64 | DType::I64 | DType::F64 => 8,
@@ -46,6 +49,7 @@ impl DType {
             DType::F64 => "F64",
             DType::F8E4M3 => "F8_E4M3",
             DType::F8E5M2 => "F8_E5M2",
+            DType::F8E8M0 => "F8_E8M0",
         }
     }
 }
@@ -69,6 +73,7 @@ impl std::str::FromStr for DType {
             "F64" => DType::F64,
             "F8_E4M3" => DType::F8E4M3,
             "F8_E5M2" => DType::F8E5M2,
+            "F8_E8M0" => DType::F8E8M0,
             other => return Err(format!("unknown safetensors dtype {other}")),
         })
     }
@@ -89,6 +94,22 @@ fn f8_to_f32(v: u8, ebits: u32, mbits: u32, bias: i32, e4m3: bool) -> f32 {
         s * (1.0 + m as f32 / (1u32 << mbits) as f32) * 2f32.powi(e - bias)
     }
 }
+
+/// One E8M0 value to FP32 (spec §1.3.1): byte `b` means `2^(b-127)`;
+/// 255 is NaN (refused as a block scale by the container rules).
+pub fn f8e8m0_to_f32(b: u8) -> f32 {
+    if b == 255 {
+        f32::NAN
+    } else {
+        (2f64.powi(b as i32 - 127)) as f32
+    }
+}
+
+/// E2M1 nibble values for FP4 elements: low three bits magnitude, high bit
+/// sign (index 8 is negative zero).
+pub const FP4_E2M1: [f32; 16] = [
+    0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, -0.0, -0.5, -1.0, -1.5, -2.0, -3.0, -4.0, -6.0,
+];
 
 /// Raw little-endian `exact` tensor bytes to FP32 values.
 pub fn exact_to_f32(dtype: DType, raw: &[u8]) -> Result<Vec<f32>, String> {
@@ -117,6 +138,7 @@ pub fn exact_to_f32(dtype: DType, raw: &[u8]) -> Result<Vec<f32>, String> {
             DType::F64 => f64::from_le_bytes(b.try_into().unwrap()) as f32,
             DType::F8E4M3 => f8_to_f32(b[0], 4, 3, 7, true),
             DType::F8E5M2 => f8_to_f32(b[0], 5, 2, 15, false),
+            DType::F8E8M0 => f8e8m0_to_f32(b[0]),
         };
         out.push(v);
     }
@@ -139,6 +161,27 @@ mod tests {
         assert!(f8_to_f32(0x7E, 5, 2, 15, false).is_nan());
         // Subnormal E4M3: 0x01 = 2^-9.
         assert_eq!(f8_to_f32(0x01, 4, 3, 7, true), 2f32.powi(-9));
+    }
+
+    #[test]
+    fn f8e8m0_values() {
+        assert_eq!(f8e8m0_to_f32(127), 1.0);
+        assert_eq!(f8e8m0_to_f32(128), 2.0);
+        assert_eq!(f8e8m0_to_f32(126), 0.5);
+        assert_eq!(f8e8m0_to_f32(254), 2f32.powi(127));
+        assert_eq!(
+            f8e8m0_to_f32(0).to_bits(),
+            (2f64.powi(-127) as f32).to_bits()
+        );
+        assert!(f8e8m0_to_f32(255).is_nan());
+    }
+
+    #[test]
+    fn e2m1_nibbles() {
+        assert_eq!(FP4_E2M1[0], 0.0);
+        assert_eq!(FP4_E2M1[7], 6.0);
+        assert_eq!(FP4_E2M1[15], -6.0);
+        assert!(FP4_E2M1[8].is_sign_negative() && FP4_E2M1[8] == 0.0);
     }
 
     #[test]

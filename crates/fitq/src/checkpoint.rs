@@ -2,6 +2,7 @@
 //! container (signature, `weights_sha256`, shard/tensor/source-file hashes),
 //! and decode tensors to original-basis FP32.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
@@ -10,8 +11,9 @@ use sha2::{Digest, Sha256};
 
 use crate::codes;
 use crate::decode;
-use crate::dtype::{DType, exact_to_f32};
+use crate::dtype::{DType, FP4_E2M1, exact_to_f32, f8e8m0_to_f32};
 use crate::manifest;
+use crate::nodup::from_slice_no_dup;
 use crate::rings;
 use crate::safetensors_io::Shard;
 
@@ -47,6 +49,61 @@ pub struct Decoded {
     pub original_f32: Vec<f32>,
 }
 
+/// Block-scaled exact tensor parameters (FORMAT.md §1.3.1 `block_float`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockFloat {
+    /// `true` for `"fp4"` (two E2M1 elements per byte), `false` for `"fp8"`.
+    pub fp4: bool,
+    /// `[block_rows, block_cols]` in logical elements.
+    pub block: [usize; 2],
+    /// Name of the plain `exact` record holding the per-block scales.
+    pub scale: String,
+}
+
+/// Parse and structurally check the `block_float` object of a record.
+/// `Ok(None)` when the record has no `block_float` key.
+fn block_float_of(rec: &Value) -> Result<Option<BlockFloat>, String> {
+    let bf = match rec.get("block_float") {
+        None => return Ok(None),
+        Some(v) => v,
+    };
+    let obj = bf.as_object().ok_or("block_float is not an object")?;
+    if obj.len() != 3
+        || !obj.contains_key("format")
+        || !obj.contains_key("block")
+        || !obj.contains_key("scale")
+    {
+        return Err("block_float must have exactly the keys format/block/scale".to_string());
+    }
+    let fp4 = match obj["format"].as_str() {
+        Some("fp8") => false,
+        Some("fp4") => true,
+        _ => return Err("block_float.format must be \"fp8\" or \"fp4\"".to_string()),
+    };
+    let dims = obj["block"]
+        .as_array()
+        .ok_or("block_float.block is not an array")?;
+    if dims.len() != 2 {
+        return Err("block_float.block must be [rows, cols]".to_string());
+    }
+    let mut block = [0usize; 2];
+    for (i, d) in dims.iter().enumerate() {
+        let v = d
+            .as_u64()
+            .ok_or("block_float.block dim is not an integer")? as usize;
+        if v == 0 {
+            return Err("block_float.block dims must be positive".to_string());
+        }
+        block[i] = v;
+    }
+    let scale = obj["scale"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or("block_float.scale must be a non-empty tensor name")?
+        .to_string();
+    Ok(Some(BlockFloat { fp4, block, scale }))
+}
+
 pub struct Checkpoint {
     folder: PathBuf,
     root: Value,
@@ -65,7 +122,7 @@ impl Checkpoint {
         let manifest_path = folder.join("fitq_manifest.json");
         let manifest_bytes = std::fs::read(&manifest_path)
             .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-        let root: Value = serde_json::from_slice(&manifest_bytes)
+        let root: Value = from_slice_no_dup(&manifest_bytes)
             .map_err(|e| format!("{}: invalid JSON: {e}", manifest_path.display()))?;
         if root["format"].as_str() != Some("FITQ") {
             return Err("manifest format is not \"FITQ\"".to_string());
@@ -83,11 +140,16 @@ impl Checkpoint {
         if !meta["partial"].is_null() && !opts.allow_partial {
             return Err("meta.partial is not null: not a complete model (refused)".to_string());
         }
+        if !meta["required_features"].is_null() && !meta["required_features"].is_array() {
+            return Err("meta.required_features is not an array".to_string());
+        }
         if let Some(features) = meta["required_features"].as_array() {
-            if !features.is_empty() {
-                return Err(format!(
-                    "meta.required_features not implemented: {features:?}"
-                ));
+            for f in features {
+                if f.as_str() != Some("exact_block_float") {
+                    return Err(format!(
+                        "meta.required_features asks for unknown feature {f}"
+                    ));
+                }
             }
         }
         for forbidden in ["sizes", "stats"] {
@@ -176,6 +238,11 @@ impl Checkpoint {
         for name in &names {
             let rec = &tensors[name];
             let kind = rec["kind"].as_str().ok_or("tensor record has no kind")?;
+            if kind != "exact" && rec.get("block_float").is_some() {
+                return Err(format!(
+                    "tensor {name}: block_float is only valid on exact records"
+                ));
+            }
             let shape = rec["shape"]
                 .as_array()
                 .ok_or("tensor record has no shape")?
@@ -269,9 +336,26 @@ impl Checkpoint {
                         .as_str()
                         .ok_or("exact record has no dtype")?
                         .parse()?;
-                    let _ = dtype;
                     if !parts.contains_key("data") {
                         return Err(format!("tensor {name}: exact record has no data part"));
+                    }
+                    if let Some(bf) =
+                        block_float_of(rec).map_err(|e| format!("tensor {name}: {e}"))?
+                    {
+                        if shape.len() != 2 {
+                            return Err(format!(
+                                "tensor {name}: block_float weight must be 2-D [N, S]"
+                            ));
+                        }
+                        match (bf.fp4, dtype) {
+                            (false, DType::F8E4M3 | DType::F8E5M2) => {}
+                            (true, DType::U8 | DType::I8) => {}
+                            _ => {
+                                return Err(format!(
+                                    "tensor {name}: block_float format/dtype combination not allowed"
+                                ));
+                            }
+                        }
                     }
                 }
                 "signs" => {
@@ -285,6 +369,83 @@ impl Checkpoint {
                     }
                 }
                 other => return Err(format!("tensor {name}: retired/unknown kind {other}")),
+            }
+        }
+        // §1.3.1 cross-record rules for block_float.
+        let has_block_float = names
+            .iter()
+            .any(|n| tensors[n].get("block_float").is_some());
+        let feature_declared = self.root["meta"]["required_features"]
+            .as_array()
+            .is_some_and(|fs| fs.iter().any(|f| f.as_str() == Some("exact_block_float")));
+        if feature_declared != has_block_float {
+            return Err(
+                "meta.required_features must list \"exact_block_float\" iff a record has block_float"
+                    .to_string(),
+            );
+        }
+        let mut scale_users: HashMap<String, &str> = HashMap::new();
+        for name in &names {
+            let rec = &tensors[name];
+            let Some(bf) = block_float_of(rec)? else {
+                continue;
+            };
+            let srec = tensors
+                .get(bf.scale.as_str())
+                .ok_or_else(|| format!("tensor {name}: scale record {} not found", bf.scale))?;
+            if srec["kind"].as_str() != Some("exact") || srec.get("block_float").is_some() {
+                return Err(format!(
+                    "tensor {name}: scale {} must be a plain exact record",
+                    bf.scale
+                ));
+            }
+            let sdtype: DType = srec["dtype"]
+                .as_str()
+                .ok_or("scale record has no dtype")?
+                .parse()?;
+            if !matches!(
+                sdtype,
+                DType::F8E8M0 | DType::U8 | DType::F32 | DType::F16 | DType::Bf16
+            ) {
+                return Err(format!(
+                    "tensor {name}: scale {} has disallowed dtype {}",
+                    bf.scale, srec["dtype"]
+                ));
+            }
+            if srec["role"] != rec["role"] || srec["layer"] != rec["layer"] {
+                return Err(format!(
+                    "tensor {name}: scale {} must have the same role and layer",
+                    bf.scale
+                ));
+            }
+            let shape = rec["shape"].as_array().unwrap();
+            let n = shape[0].as_u64().unwrap() as usize;
+            let s = shape[1].as_u64().unwrap() as usize;
+            let k = if bf.fp4 { 2 * s } else { s };
+            let grid = n.div_ceil(bf.block[0]) * k.div_ceil(bf.block[1]);
+            let scount: usize = srec["shape"]
+                .as_array()
+                .ok_or("scale record has no shape")?
+                .iter()
+                .map(|d| {
+                    d.as_u64()
+                        .map(|d| d as usize)
+                        .ok_or("scale shape dim is not an integer")
+                })
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .product();
+            if scount != grid {
+                return Err(format!(
+                    "tensor {name}: scale {} has {scount} elements, expected {grid}",
+                    bf.scale
+                ));
+            }
+            if let Some(prev) = scale_users.insert(bf.scale.clone(), name) {
+                return Err(format!(
+                    "tensor {name}: scale {} is shared with tensor {prev}",
+                    bf.scale
+                ));
             }
         }
         self.names = names;
@@ -438,6 +599,9 @@ impl Checkpoint {
             "exact" => {
                 let raw = self.part_bytes(rec, "data")?.to_vec();
                 let dtype: DType = rec["dtype"].as_str().unwrap().parse()?;
+                if let Some(bf) = block_float_of(rec)? {
+                    return self.decode_block_float(rec, raw, dtype, bf, kind);
+                }
                 let v = exact_to_f32(dtype, &raw)?;
                 Ok(Decoded {
                     kind,
@@ -663,5 +827,96 @@ impl Checkpoint {
             }
             other => Err(format!("tensor {name}: cannot decode kind {other}")),
         }
+    }
+
+    /// Decode a block-scaled exact tensor (FORMAT.md §1.3.1):
+    /// `w[r,c] = fp32(element[r,c]) * fp32(scale[r/br, c/bc])`, one FP32
+    /// multiplication; non-finite elements, scales or products are refused.
+    fn decode_block_float(
+        &self,
+        rec: &Value,
+        raw: Vec<u8>,
+        dtype: DType,
+        bf: BlockFloat,
+        kind: String,
+    ) -> Result<Decoded, String> {
+        let name = rec["parts"]["data"].as_str().unwrap_or("?");
+        let shape = rec["shape"].as_array().unwrap();
+        let (n, s) = (
+            shape[0].as_u64().unwrap() as usize,
+            shape[1].as_u64().unwrap() as usize,
+        );
+        let k = if bf.fp4 { 2 * s } else { s };
+        if raw.len() != n * s {
+            return Err(format!("tensor {name}: stored byte length mismatch"));
+        }
+        // Elements to FP32; fp4 expands two E2M1 nibbles per byte, the even
+        // (left) column in the LOW nibble.
+        let elems: Vec<f32> = if bf.fp4 {
+            let mut e = Vec::with_capacity(n * k);
+            for &b in &raw {
+                e.push(FP4_E2M1[(b & 15) as usize]);
+                e.push(FP4_E2M1[(b >> 4) as usize]);
+            }
+            e
+        } else {
+            exact_to_f32(dtype, &raw)?
+        };
+        if elems.iter().any(|e| !e.is_finite()) {
+            return Err(format!("tensor {name}: non-finite block_float element"));
+        }
+        // Scales: F8_E8M0 and U8 bytes both mean 2^(b-127) (255 is NaN and
+        // refused below); other dtypes decode as plain exact values.
+        let srec = self.record(&bf.scale)?;
+        let sraw = self.part_bytes(srec, "data")?;
+        let sdtype: DType = srec["dtype"].as_str().unwrap().parse()?;
+        let scales: Vec<f32> = if matches!(sdtype, DType::F8E8M0 | DType::U8) {
+            sraw.iter().map(|&b| f8e8m0_to_f32(b)).collect()
+        } else {
+            exact_to_f32(sdtype, sraw)?
+        };
+        if scales.iter().any(|s| !s.is_finite()) {
+            return Err(format!("tensor {name}: non-finite block_float scale"));
+        }
+        let grid_c = k.div_ceil(bf.block[1]);
+        if scales.len() != n.div_ceil(bf.block[0]) * grid_c {
+            return Err(format!("tensor {name}: scale element count mismatch"));
+        }
+        // Compose in row chunks (independent, so parallel is bit-identical).
+        let rows_per = ((1usize << 22) / k.max(1)).max(1);
+        let chunks: Vec<(usize, usize)> = (0..n)
+            .step_by(rows_per)
+            .map(|lo| (lo, (lo + rows_per).min(n)))
+            .collect();
+        let parts: Vec<Vec<f32>> = chunks
+            .par_iter()
+            .map(|&(lo, hi)| -> Result<Vec<f32>, String> {
+                let mut v = vec![0f32; (hi - lo) * k];
+                for r in lo..hi {
+                    let srow = (r / bf.block[0]) * grid_c;
+                    for c in 0..k {
+                        let p = elems[r * k + c] * scales[srow + c / bf.block[1]];
+                        if !p.is_finite() {
+                            return Err(format!(
+                                "tensor {name}: non-finite block_float product at [{r},{c}]"
+                            ));
+                        }
+                        v[(r - lo) * k + c] = p;
+                    }
+                }
+                Ok(v)
+            })
+            .collect::<Result<_, String>>()?;
+        let mut v = Vec::with_capacity(n * k);
+        for part in parts {
+            v.extend_from_slice(&part);
+        }
+        Ok(Decoded {
+            kind,
+            shape: vec![n, k],
+            stored: raw,
+            rotated_f32: v.clone(),
+            original_f32: v,
+        })
     }
 }

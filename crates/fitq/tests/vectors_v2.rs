@@ -211,6 +211,26 @@ fn check_folder(dir: &Path, entry: &Value) {
                     golden["raw_sha256"].as_str().unwrap(),
                     "{name}: raw_sha256"
                 );
+                // Block-scaled exact tensors (§1.3.1) also carry the decoded
+                // logical-matrix digest and first values.
+                if golden.get("values_f32_sha256").is_some() {
+                    let rec = cp.record(name).unwrap();
+                    let stored_shape = golden["shape"].as_array().unwrap();
+                    let n = stored_shape[0].as_u64().unwrap() as usize;
+                    let s = stored_shape[1].as_u64().unwrap() as usize;
+                    let fp4 = rec["block_float"]["format"].as_str() == Some("fp4");
+                    let k = if fp4 { 2 * s } else { s };
+                    assert_eq!(dec.shape, vec![n, k], "{name}: logical shape");
+                    assert_eq!(
+                        f32_sha256(&dec.original_f32),
+                        golden["values_f32_sha256"].as_str().unwrap(),
+                        "{name}: values_f32_sha256"
+                    );
+                    assert!(
+                        same_bits(&golden["first16"], &dec.original_f32),
+                        "{name}: first16"
+                    );
+                }
             }
             "signs" => {
                 assert_eq!(
@@ -240,6 +260,7 @@ fn vectors_v2_single_and_sharded() {
     let files = expected["files"].as_object().unwrap();
     check_folder(&dir.join("single"), &files["single"]);
     check_folder(&dir.join("sharded"), &files["sharded"]);
+    check_folder(&dir.join("block_float"), &files["block_float"]);
     // Layout invariance: identical logical tensors and digest.
     assert_eq!(
         files["single"]["weights_sha256"],

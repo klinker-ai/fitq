@@ -12,6 +12,7 @@ pub mod codes;
 pub mod decode;
 pub mod dtype;
 pub mod manifest;
+pub mod nodup;
 pub mod rings;
 pub mod safetensors_io;
 
