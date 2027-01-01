@@ -1,0 +1,8 @@
+FITQ 2.0 format specification, code tables and reference implementations
+are by Morrowmake (Copyright 2026 Morrowmake).
+
+- FORMAT.md and the `fq` code ladder tables: CC BY 4.0 (see LICENSE-CC-BY-4.0).
+- Python reader2 and C99 reference decoder: Apache-2.0.
+
+This Rust implementation is an independent implementation; it follows the
+published specification and the public conformance vectors.
