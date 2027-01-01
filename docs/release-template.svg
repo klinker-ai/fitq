@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="fitq {{VERSION}} release card">
+  <rect width="1600" height="900" fill="#17181a"/>
+  <rect x="0" y="0" width="1600" height="12" fill="#7fd1d1"/>
+  <text x="100" y="250" font-family="DejaVu Sans, sans-serif" font-size="150" font-weight="700" fill="#7fd1d1">fitq</text>
+  <text x="100" y="370" font-family="DejaVu Sans, sans-serif" font-size="72" fill="#e6e6e6"> {{VERSION}} </text>
+  <text x="100" y="460" font-family="DejaVu Sans, sans-serif" font-size="36" fill="#a8a8a8">FITQ 2.0 codec in Rust: bit-exact decode, BFP, NEON</text>
+  <g font-family="DejaVu Sans, sans-serif" font-size="32" fill="#e6e6e6">
+    <circle cx="112" cy="556" r="8" fill="#7fd17f"/>
+    <text x="140" y="568">All 15 trellis codes, six storage kinds, full container verification</text>
+    <circle cx="112" cy="626" r="8" fill="#7fd17f"/>
+    <text x="140" y="638">Bit-exact against vectors_v2 and the reference reader2</text>
+    <circle cx="112" cy="696" r="8" fill="#7fd17f"/>
+    <text x="140" y="708">BFP2/4/8 pack/unpack: rapidtt and hardware grids</text>
+    <circle cx="112" cy="766" r="8" fill="#7fd17f"/>
+    <text x="140" y="778">NEON + rayon: 42x faster full-checkpoint decode than NumPy</text>
+  </g>
+  <text x="100" y="856" font-family="DejaVu Sans, sans-serif" font-size="24" fill="#a8a8a8">MIT OR Apache-2.0 · FITQ spec &amp; vectors CC BY 4.0 © 2026 Morrowmake · crates.io/crates/fitq</text>
+</svg>
